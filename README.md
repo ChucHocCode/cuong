@@ -192,3 +192,4 @@ parking-management-system/
 - Đọc thẻ RFID
 - Thông báo real-time (WebSocket)
 - App mobile cho nhân viên
+"# cuong" 
