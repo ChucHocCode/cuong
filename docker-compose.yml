@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: parking_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: parking123
+      MYSQL_DATABASE: parking_db
+      MYSQL_ROOT_HOST: '%'
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
+      - ./database/seed_data.sql:/docker-entrypoint-initdb.d/02_seed.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-pparking123"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+
+  backend:
+    build: ./backend
+    container_name: parking_backend
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/parking_db?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh&allowPublicKeyRetrieval=true&characterEncoding=UTF-8
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: parking123
+      JWT_SECRET: parkingManagementSecretKey2024VeryLongSecretKeyForHS256AlgorithmAtLeast256Bits
+      APP_AI_SERVICE_URL: http://ai-service:5000
+    volumes:
+      - ./uploads:/app/uploads
+
+  frontend:
+    build: ./frontend
+    container_name: parking_frontend
+    restart: unless-stopped
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+  ai-service:
+    build: ./ai-service
+    container_name: parking_ai
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      MOCK_MODE: "true"
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - ./ai-service/uploads:/app/uploads
+      - ./ai-service/models:/app/models
+
+volumes:
+  mysql_data:
+    driver: local
